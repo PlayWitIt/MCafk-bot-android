@@ -1752,6 +1752,53 @@ final class Bot {
     }
 
     /** Left click on an entity. */
+    boolean modAttack(final int entityId, double reach) {
+        World.Ent target = World.get(entityId);
+        if (target == null) return false;
+        if (state != PLAY || id(Proto.P_S_USE_ENTITY) < 0) return false;
+        if (proto > 774) return false;
+        double dx = target.x - x, dy = target.y - (y + 1.62), dz = target.z - z;
+        if (dx * dx + dy * dy + dz * dz > Math.max(0, reach) * Math.max(0, reach)) return false;
+        modDo(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    World.Ent current = World.get(entityId);
+                    if (current == null) return;
+                    lookAt(current.x, current.y + 1.0, current.z);
+                    send(new Buf(id(Proto.P_S_USE_ENTITY)).varInt(entityId).varInt(1).bool(inSneak));
+                    send(new Buf(id(Proto.P_S_SWING)).varInt(0));
+                } catch (IOException ignored) {
+                }
+            }
+        });
+        return true;
+    }
+
+    /** Right click on an entity. */
+    boolean modInteract(final int entityId, double reach) {
+        World.Ent target = World.get(entityId);
+        if (target == null) return false;
+        if (state != PLAY || id(Proto.P_S_USE_ENTITY) < 0) return false;
+        if (proto > 774) return false;
+        double dx = target.x - x, dy = target.y - (y + 1.62), dz = target.z - z;
+        if (dx * dx + dy * dy + dz * dz > Math.max(0, reach) * Math.max(0, reach)) return false;
+        modDo(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    World.Ent current = World.get(entityId);
+                    if (current == null) return;
+                    lookAt(current.x, current.y + 1.0, current.z);
+                    send(new Buf(id(Proto.P_S_USE_ENTITY)).varInt(entityId).varInt(0).varInt(0).bool(inSneak));
+                    send(new Buf(id(Proto.P_S_SWING)).varInt(0));
+                } catch (IOException ignored) {
+                }
+            }
+        });
+        return true;
+    }
+
     String attack(final World.Dot target) {
         final ScheduledExecutorService t = ticker;
         if (t == null || state != PLAY || id(Proto.P_S_USE_ENTITY) < 0) return "Not connected";

@@ -45,7 +45,9 @@ bot.name; bot.server; bot.online();
 bot.pos();       // {x, y, z, yaw}
 bot.health();    // 0-20
 bot.players();   // [{name, distance, dx, dy, dz, friend}]
-bot.entities();  // same, plus kind: player / hostile / animal / item / other
+bot.entities();  // [{id, type, name, kind, distance, dx, dy, dz, x, y, z, friend}]
+bot.attack(target, reach);   // attack an entity object or id; default reach: 3.5
+bot.interact(target, reach); // right click an entity; default reach: 3.5
 bot.chat('hello');      // rate-limited: 1 per 1.5 s, 15 per minute
 bot.command('home');    // same as bot.chat('/home')
 bot.jump();             // do the anti-AFK action now
@@ -107,7 +109,7 @@ world.passable / standable / wet / fluid / replaceable / hardness / blockEntity 
 world.solidSide(x, y, z, face); world.outlineTop(x, y, z); world.loaded(x, z); world.waterNear(x, y, z, r, dy)
 world.predict(x, y, z, 'carrots');   // show a change before the server confirms it
 world.items();               // dropped items: {entity, id, count, x, y, z, age (ticks)}
-world.mobs(radius);          // {type, kind: player/hostile/animal, x, y, z, name}
+world.mobs(radius);          // {id, type, kind: player/hostile/animal, x, y, z, distance, name}
 world.flood(x, y, z, r);     // every cell you can walk to: x, y, z, flags (1 stand, 2 fluid, 4 watered), block under
 world.lookedAt();            // the block under the Play screen's crosshair: [x, y, z, face] or null
 

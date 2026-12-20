@@ -173,6 +173,8 @@ final class ModEngine {
             "  health: function() { return __api('health'); },\n" +
             "  players: function() { return JSON.parse(__api('entities', 'p')); },\n" +
             "  entities: function() { return JSON.parse(__api('entities', '')); },\n" +
+            "  attack: function(target, reach) { var id = typeof target === 'object' ? (target.id !== undefined ? target.id : target.entity) : target; return __api('attack', id, reach === undefined ? 3.5 : reach); },\n" +
+            "  interact: function(target, reach) { var id = typeof target === 'object' ? (target.id !== undefined ? target.id : target.entity) : target; return __api('interact', id, reach === undefined ? 3.5 : reach); },\n" +
             "  chat: function(t) { __api('chat', String(t)); },\n" +
             "  command: function(c) { c = String(c); __api('chat', c.charAt(0) === '/' ? c : '/' + c); },\n" +
             "  jump: function() { __api('jump'); },\n" +
@@ -285,8 +287,10 @@ final class ModEngine {
                         JSONArray a = new JSONArray();
                         for (World.Dot d : h.entities()) {
                             if (!kind.isEmpty() && kind.charAt(0) != d.kind) continue;
-                            a.put(new JSONObject().put("name", d.label).put("kind", kindName(d.kind)).put("distance", round(d.dist))
-                                    .put("dx", round(d.dx)).put("dy", round(d.dy)).put("dz", round(d.dz)).put("friend", d.friend));
+                            a.put(new JSONObject().put("id", d.id).put("type", d.type).put("name", d.label).put("kind", kindName(d.kind)).put("distance", round(d.dist))
+                                    .put("dx", round(d.dx)).put("dy", round(d.dy)).put("dz", round(d.dz))
+                                    .put("x", round(World.selfX + d.dx)).put("y", round(World.selfY + d.dy)).put("z", round(World.selfZ + d.dz))
+                                    .put("friend", d.friend));
                             if (a.length() >= 200) break;
                         }
                         return a.toString();

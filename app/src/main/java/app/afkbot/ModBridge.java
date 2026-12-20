@@ -149,6 +149,10 @@ final class ModBridge {
                 });
                 return null;
             }
+            case "attack":
+                return b == null ? false : b.modAttack(i(a, 1), num(a, 2));
+            case "interact":
+                return b == null ? false : b.modInteract(i(a, 1), num(a, 2));
 
             // ---------------------------------------------------------------- inventory and containers
             case "inv":
@@ -261,8 +265,8 @@ final class ModBridge {
                 double px = World.selfX, py = World.selfY, pz = World.selfZ;
                 for (World.Dot d : World.snapshot(null)) {
                     if (d.kind == 'i' || d.kind == 'o' || d.dist > r) continue;
-                    out.put(new JSONObject().put("type", d.type).put("kind", d.kind == 'p' ? "player" : d.kind == 'h' ? "hostile" : "animal")
-                            .put("x", px + d.dx).put("y", py + d.dy).put("z", pz + d.dz).put("name", d.label));
+                    out.put(new JSONObject().put("id", d.id).put("type", d.type).put("kind", d.kind == 'p' ? "player" : d.kind == 'h' ? "hostile" : "animal")
+                            .put("x", px + d.dx).put("y", py + d.dy).put("z", pz + d.dz).put("distance", d.dist).put("name", d.label));
                 }
                 return out.toString();
             }
