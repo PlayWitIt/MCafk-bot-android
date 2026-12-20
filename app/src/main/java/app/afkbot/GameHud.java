@@ -49,7 +49,7 @@ final class GameHud extends View {
 
     // settings (kept in the "play" preferences)
     int renderDistance, fov, sensitivity;
-    boolean showCoords;
+    boolean showCoords, autoJump;
 
     GameHud(Context c, GameRenderer r, Host host) {
         super(c);
@@ -61,6 +61,7 @@ final class GameHud extends View {
         fov = prefs.getInt("fov", 70);
         sensitivity = prefs.getInt("sensitivity", 100);
         showCoords = prefs.getBoolean("coords", false);
+        autoJump = prefs.getBoolean("autoJump", true);
         pix.setFilterBitmap(false);
         pix.setAntiAlias(false);
         tint.setFilterBitmap(false);
@@ -68,7 +69,8 @@ final class GameHud extends View {
     }
 
     void saveSettings() {
-        prefs.edit().putInt("renderDistance", renderDistance).putInt("fov", fov).putInt("sensitivity", sensitivity).putBoolean("coords", showCoords).apply();
+        prefs.edit().putInt("renderDistance", renderDistance).putInt("fov", fov).putInt("sensitivity", sensitivity)
+                .putBoolean("coords", showCoords).putBoolean("autoJump", autoJump).apply();
         host.settingsChanged();
     }
 
@@ -567,7 +569,8 @@ final class GameHud extends View {
         menuButton(c, "fov", x + half + 4 * gui, y + gap, half, bh, "FOV: " + fov);
         menuButton(c, "sens", x, y + gap * 2, half, bh, "Sensitivity: " + sensitivity + "%");
         menuButton(c, "coords", x + half + 4 * gui, y + gap * 2, half, bh, "Coordinates: " + (showCoords ? "ON" : "OFF"));
-        menuButton(c, "chatbtn", x, y + gap * 3, bw, bh, "Chat");
+        menuButton(c, "autojump", x, y + gap * 3, half, bh, "Auto-jump: " + (autoJump ? "ON" : "OFF"));
+        menuButton(c, "chatbtn", x + half + 4 * gui, y + gap * 3, half, bh, "Chat");
         menuButton(c, "leave", x, y + gap * 4, bw, bh, "Leave Play mode");
         textCentered(c, "Experimental. The bot stays online when you leave.", w / 2f, y + gap * 5 + 2 * gui, 0xFFA0A0A0, Math.max(1, gui * 0.75f));
     }
@@ -816,6 +819,9 @@ final class GameHud extends View {
             saveSettings();
         } else if (id.equals("coords")) {
             showCoords = !showCoords;
+            saveSettings();
+        } else if (id.equals("autojump")) {
+            autoJump = !autoJump;
             saveSettings();
         } else if (id.equals("leave")) {
             host.leave();

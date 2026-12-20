@@ -154,9 +154,6 @@ final class World {
         return u == null ? null : SKINS.get(u);
     }
 
-    /** Mods asked for dropped items: read their metadata (which item, how many) even with the Play screen shut. */
-    static volatile boolean wantItems;
-
     /** Dropped items: {entity id, item id (or null), count, x, y, z, ms on the ground}. */
     static synchronized List<Object[]> items() {
         List<Object[]> out = new java.util.ArrayList<Object[]>();

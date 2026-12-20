@@ -14,6 +14,8 @@ final class GameState {
 
     /** True while the Play screen is open: decode the extra packets and keep light data. */
     static volatile boolean open;
+    /** Play's touch controls auto-jump onto clear, one-block-high obstacles. */
+    static volatile boolean autoJump = true;
 
     static volatile int food = 20;
     static volatile float saturation = 5;

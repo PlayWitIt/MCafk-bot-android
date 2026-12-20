@@ -251,7 +251,6 @@ final class ModBridge {
                 return null;
             }
             case "items": {
-                World.wantItems = true;
                 JSONArray out = new JSONArray();
                 for (Object[] it : World.items()) {
                     out.put(new JSONArray().put(it[0]).put(it[1] == null ? JSONObject.NULL : it[1]).put(it[2]).put(it[3]).put(it[4]).put(it[5])
