@@ -215,6 +215,7 @@ public class GameActivity extends Activity implements GameHud.Host {
     public void settingsChanged() {
         renderer.renderDistance = hud.renderDistance;
         renderer.fov = hud.fov;
+        GameState.autoJump = hud.autoJump;
         Bot b = Hub.bot;
         if (b != null) { // ask the server for as many chunks as we draw (it may send fewer)
             Bot.Config c = b.config();

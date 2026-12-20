@@ -142,6 +142,7 @@ final class Bot {
     private volatile long goalUntil;
     private volatile boolean manualBeforeGoal;
     private boolean onGroundM = true, wasSneak, wasSprint, inWater, hCollideM;
+    private boolean autoJumpKey;
     private int lastInputFlags = -1;
     private double vxM, vyM, vzM;
     private float lastHealthEvent = -1;
@@ -920,7 +921,7 @@ final class Bot {
 
     /**
      * Entity metadata, read only far enough to learn which item a dropped item entity is (entry 8, the item stack)
-     * so the Play screen can draw it. Entries before it use simple types; anything else stops the parse.
+     * for the Play screen and mods. Entries before it use simple types; anything else stops the parse.
      */
     private void readItemMetadata(Buf.In p) throws IOException {
         int eid = p.varInt();
@@ -979,7 +980,7 @@ final class Bot {
             World.add(e);
             if (kind == 'p') onPlayerSeen(e);
         } else if (pid == id(Proto.P_C_ENTITY_METADATA)) {
-            if (GameState.open || World.wantItems) readItemMetadata(p);
+            readItemMetadata(p);
         } else if (pid == id(Proto.P_C_ENTITY_DESTROY)) {
             int n = p.varInt();
             for (int i = 0; i < n; i++) {
@@ -1752,6 +1753,53 @@ final class Bot {
     }
 
     /** Left click on an entity. */
+    boolean modAttack(final int entityId, double reach) {
+        World.Ent target = World.get(entityId);
+        if (target == null) return false;
+        if (state != PLAY || id(Proto.P_S_USE_ENTITY) < 0) return false;
+        if (proto > 774) return false;
+        double dx = target.x - x, dy = target.y - (y + 1.62), dz = target.z - z;
+        if (dx * dx + dy * dy + dz * dz > Math.max(0, reach) * Math.max(0, reach)) return false;
+        modDo(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    World.Ent current = World.get(entityId);
+                    if (current == null) return;
+                    lookAt(current.x, current.y + 1.0, current.z);
+                    send(new Buf(id(Proto.P_S_USE_ENTITY)).varInt(entityId).varInt(1).bool(inSneak));
+                    send(new Buf(id(Proto.P_S_SWING)).varInt(0));
+                } catch (IOException ignored) {
+                }
+            }
+        });
+        return true;
+    }
+
+    /** Right click on an entity. */
+    boolean modInteract(final int entityId, double reach) {
+        World.Ent target = World.get(entityId);
+        if (target == null) return false;
+        if (state != PLAY || id(Proto.P_S_USE_ENTITY) < 0) return false;
+        if (proto > 774) return false;
+        double dx = target.x - x, dy = target.y - (y + 1.62), dz = target.z - z;
+        if (dx * dx + dy * dy + dz * dz > Math.max(0, reach) * Math.max(0, reach)) return false;
+        modDo(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    World.Ent current = World.get(entityId);
+                    if (current == null) return;
+                    lookAt(current.x, current.y + 1.0, current.z);
+                    send(new Buf(id(Proto.P_S_USE_ENTITY)).varInt(entityId).varInt(0).varInt(0).bool(inSneak));
+                    send(new Buf(id(Proto.P_S_SWING)).varInt(0));
+                } catch (IOException ignored) {
+                }
+            }
+        });
+        return true;
+    }
+
     String attack(final World.Dot target) {
         final ScheduledExecutorService t = ticker;
         if (t == null || state != PLAY || id(Proto.P_S_USE_ENTITY) < 0) return "Not connected";
@@ -2371,6 +2419,7 @@ final class Bot {
 
     /** drive=false: a tick with no keys held (a real client keeps simulating while you stand still). */
     private boolean physicsStep(boolean drive) {
+        autoJumpKey = false;
         // like vanilla, don't simulate until the chunk you're in has arrived (unloaded blocks count as solid,
         // and you'd be standing inside one)
         if (!MapData.loaded((int) Math.floor(x), (int) Math.floor(z))) return onGroundM;
@@ -2386,6 +2435,17 @@ final class Bot {
         if (crouchPose && drive) {
             f *= 0.3f;
             s *= 0.3f;
+        }
+        double inputLen = f * f + s * s;
+        if (!inJump && drive && GameState.autoJump && onGroundM && hCollideM && inputLen >= 1.0E-4) {
+            double len = Math.sqrt(inputLen);
+            if (len < 1) len = 1;
+            double sin = Math.sin(Math.toRadians(yaw)), cos = Math.cos(Math.toRadians(yaw));
+            double dx = (s * cos - f * sin) / len, dz = (f * cos + s * sin) / len;
+            if (canAutoJump(dx, dz)) {
+                inJump = true;
+                autoJumpKey = true;
+            }
         }
         f *= 0.98f;
         s *= 0.98f;
@@ -2417,6 +2477,7 @@ final class Bot {
             vxM += ss * cos - ff * sin;
             vzM += ff * cos + ss * sin;
         }
+
         boolean climbing = climbable(Shapes.id(MapData.stateAt((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z))));
         if (inJump) {
             if (inWater) vyM += 0.04;
@@ -2465,6 +2526,24 @@ final class Bot {
         crouchPose = want;
         hNow = crouchPose ? H_CROUCH : H;
         return onGroundM;
+    }
+
+    /** Whether moving 0.6 blocks ahead and jumping to the next collision-box top is clear and supported. */
+    private boolean canAutoJump(double dx, double dz) {
+        double tx = x + dx * 0.6, tz = z + dz * 0.6;
+        int bx = (int) Math.floor(tx), by = (int) Math.floor(y), bz = (int) Math.floor(tz);
+        int state = MapData.stateAt(bx, by, bz);
+        if (state <= 0) return false;
+        double top = 0;
+        for (float[] box : Shapes.collision(state)) {
+            if (tx + W > bx + box[0] && tx - W < bx + box[3] && tz + W > bz + box[2] && tz - W < bz + box[5])
+                top = Math.max(top, box[4]);
+        }
+        double targetY = by + top;
+        double rise = targetY - y;
+        if (rise <= STEP + 1.0E-4 || rise > 1.0 + 1.0E-4) return false;
+        return !collides(tx - W + 1.0E-7, targetY + 1.0E-7, tz - W + 1.0E-7,
+                tx + W - 1.0E-7, targetY + hNow - 1.0E-7, tz + W - 1.0E-7);
     }
 
     private boolean sneakingMove;
@@ -2757,7 +2836,7 @@ final class Bot {
             if (inForward < -0.3f) flags |= 0x02;
             if (inStrafe > 0.3f) flags |= 0x04;
             if (inStrafe < -0.3f) flags |= 0x08;
-            if (inJump) flags |= 0x10;
+            if (inJump || autoJumpKey) flags |= 0x10;
             if (inSneak) flags |= 0x20;
             if (inSprint) flags |= 0x40;
         }
@@ -2974,14 +3053,14 @@ final class Bot {
         if (state != PLAY) return true;
         int[] want = {Proto.P_C_KEEPALIVE, Proto.P_C_PING, Proto.P_C_POSITION, Proto.P_C_LOGIN, Proto.P_C_DISCONNECT,
                 Proto.P_C_START_CONFIG, Proto.P_C_HEALTH, Proto.P_C_SYSTEM_CHAT, Proto.P_C_RESOURCE_PACK, Proto.P_C_COOKIE_REQ,
-                Proto.P_C_SPAWN_ENTITY, Proto.P_C_SPAWN_PLAYER, Proto.P_C_SPAWN_LIVING, Proto.P_C_ENTITY_DESTROY,
+                Proto.P_C_SPAWN_ENTITY, Proto.P_C_SPAWN_PLAYER, Proto.P_C_SPAWN_LIVING, Proto.P_C_ENTITY_METADATA, Proto.P_C_ENTITY_DESTROY,
                 Proto.P_C_REL_MOVE, Proto.P_C_MOVE_LOOK, Proto.P_C_ENTITY_TELEPORT, Proto.P_C_ENTITY_SYNC, Proto.P_C_RESPAWN,
                 Proto.P_C_PLAYER_INFO, Proto.P_C_PLAYER_REMOVE, Proto.P_C_PLAYER_CHAT, Proto.P_C_PROFILELESS_CHAT};
         for (int k : want) if (ids[k] == pid) return true;
         if (MapData.supported && (pid == id(Proto.P_C_MAP_CHUNK) || pid == id(Proto.P_C_UNLOAD_CHUNK))) return true;
         // only decoded while the Play screen is open (keeps the AFK bot as light as before)
         if (GameState.open && (pid == id(Proto.P_C_UPDATE_LIGHT) || pid == id(Proto.P_C_UPDATE_TIME) || pid == id(Proto.P_C_EXPERIENCE)
-                || pid == id(Proto.P_C_GAME_STATE) || pid == id(Proto.P_C_BREAK_ANIM) || pid == id(Proto.P_C_ENTITY_METADATA))) return true;
+                || pid == id(Proto.P_C_GAME_STATE) || pid == id(Proto.P_C_BREAK_ANIM))) return true;
         if (pid == id(Proto.P_C_BLOCK_CHANGE) || pid == id(Proto.P_C_MULTI_BLOCK) || pid == id(Proto.P_C_WINDOW_ITEMS)
                 || pid == id(Proto.P_C_SET_SLOT) || pid == id(Proto.P_C_OPEN_WINDOW) || pid == id(Proto.P_C_CLOSE_WINDOW)
                 || pid == id(Proto.P_C_HELD_SLOT)) return true;
